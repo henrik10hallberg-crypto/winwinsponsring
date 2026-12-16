@@ -217,7 +217,7 @@ body.editing .photo{cursor:pointer;outline:2px dashed #E0574A}
 <footer class="dark">
 <div class="wrap">
 <span>© 2026 WinWinSpons · ett systerbolag till Winwingolf</span>
-<span>winwinspons.se</span>
+<span>winwinspons.se <a href="#edit" id="wws-lock" aria-label="Redigera sidan" title="Redigera" style="color:#5A6678;text-decoration:none;margin-left:8px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></a></span>
 </div>
 </footer>
 
@@ -237,61 +237,94 @@ document.getElementById('kontaktform').addEventListener('submit', function (e) {
 });
 
 /* ===== Redigeringsläge =====
-   Öppna sidan med ?edit i slutet av adressen (t.ex. winwinspons.se/?edit).
+   Öppna med: hänglåset längst ner i sidfoten, #edit eller ?edit i adressen,
+   eller tangenterna Ctrl+Shift+E (Cmd+Shift+E på Mac).
    Första gången anger du repo och en GitHub-nyckel (fine-grained token med
    "Contents: Read and write" på bara detta repo). Nyckeln sparas bara i din
-   egen webbläsare. Klicka på texter för att ändra dem, klicka på bilden för
-   att byta den, och tryck "Spara" – då skrivs index.html om direkt i GitHub. */
+   egen webbläsare. */
 (function () {
-  if (!/[?&]edit\b/.test(location.search)) return;
-  var LS = 'wws-editor';
-  var cfg = {};
+  var LS = 'wws-editor', on = false, cfg = {};
   try { cfg = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) {}
 
   function guessRepo() {
     var m = location.hostname.match(/^([^.]+)\.github\.io$/);
-    if (m) {
-      var seg = location.pathname.split('/').filter(Boolean)[0];
-      return m[1] + '/' + (seg && seg !== 'index.html' ? seg : m[1] + '.github.io');
-    }
-    return '';
+    if (!m) return '';
+    var seg = location.pathname.split('/').filter(Boolean)[0];
+    return m[1] + '/' + (seg && !/\.html?$/.test(seg) ? seg : m[1] + '.github.io');
   }
-  if (!cfg.repo) cfg.repo = prompt('GitHub-repo (ägare/namn), t.ex. henrik/winwinspons:', guessRepo()) || '';
-  if (!cfg.token) cfg.token = prompt('Din GitHub-nyckel (token). Den sparas bara i den här webbläsaren:') || '';
-  if (!cfg.branch) cfg.branch = 'main';
-  if (!cfg.path) cfg.path = 'index.html';
-  if (!cfg.repo || !cfg.token) { alert('Redigering avbruten – repo eller nyckel saknas.'); return; }
-  try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (e) {}
 
-  var SEL = 'h1,h2,h3,p,li,summary,.logo,nav a,.btn,footer span,#epost,#telefon,form button';
-  document.body.classList.add('editing');
-  document.querySelectorAll(SEL).forEach(function (el) { el.setAttribute('contenteditable', 'true'); });
-  document.querySelectorAll('details').forEach(function (d) { d.open = true; });
-  // Stoppa länkar och summary-klick medan man redigerar
+  function el(tag, attrs, html) {
+    var e = document.createElement(tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (html) e.innerHTML = html;
+    return e;
+  }
+
+  function showLogin() {
+    if (document.getElementById('wws-login')) return;
+    var ov = el('div', { id: 'wws-login', style: 'position:fixed;inset:0;z-index:10000;background:rgba(14,23,38,.7);display:flex;align-items:center;justify-content:center;padding:20px' });
+    ov.innerHTML =
+      '<form style="background:#fff;color:#0E1726;border-radius:20px;padding:28px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;font-family:Inter,sans-serif">' +
+      '<h3 style="margin:0;font-family:Space Grotesk,sans-serif;font-size:22px">Logga in för att redigera</h3>' +
+      '<label>GitHub-repo (ägare/namn)<input name="repo" required placeholder="dittnamn/winwinspons"></label>' +
+      '<label>Gren<input name="branch" value="main" required></label>' +
+      '<label>GitHub-nyckel (token)<input name="token" type="password" required autocomplete="off"></label>' +
+      '<p style="margin:0;font-size:13px;color:#4A5568">Nyckeln sparas bara i den här webbläsaren.</p>' +
+      '<div style="display:flex;gap:10px;justify-content:flex-end">' +
+      '<button type="button" data-x style="background:#eee;color:#0E1726;border:0;padding:12px 18px;border-radius:999px;font-weight:600;cursor:pointer">Avbryt</button>' +
+      '<button type="submit" style="background:#0E1726;color:#fff;border:0;padding:12px 18px;border-radius:999px;font-weight:600;cursor:pointer">Starta redigering</button></div></form>';
+    document.body.appendChild(ov);
+    var f = ov.querySelector('form');
+    f.repo.value = cfg.repo || guessRepo();
+    if (cfg.branch) f.branch.value = cfg.branch;
+    ov.querySelector('[data-x]').onclick = function () { ov.remove(); };
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      cfg = { repo: f.repo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/$/, ''),
+              branch: f.branch.value.trim() || 'main', path: 'index.html', token: f.token.value.trim() };
+      try { localStorage.setItem(LS, JSON.stringify(cfg)); } catch (err) {}
+      ov.remove();
+      startEditing();
+    };
+  }
+
+  function open() {
+    if (on) return;
+    if (cfg.repo && cfg.token) startEditing(); else showLogin();
+  }
+
+  function startEditing() {
+    on = true;
+    var SEL = 'h1,h2,h3,p,li,summary,.logo,nav a,.btn,footer span,#epost,#telefon,form button';
+    document.body.classList.add('editing');
+    document.querySelectorAll(SEL).forEach(function (x) { if (!x.closest('#wws-bar')) x.setAttribute('contenteditable', 'true'); });
+    document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+
+    var bar = el('div', { id: 'wws-bar' },
+      '<span>Redigeringsläge</span><button class="save" type="button">Spara</button>' +
+      '<button class="ghost" type="button" data-a="out">Logga ut</button><button class="ghost" type="button" data-a="close">Stäng</button>');
+    document.body.appendChild(bar);
+    var saveBtn = bar.querySelector('.save');
+    bar.addEventListener('click', function (e) {
+      var a = e.target.dataset.a;
+      if (a === 'out') { localStorage.removeItem(LS); location.href = location.pathname; }
+      if (a === 'close') { location.href = location.pathname; }
+    });
+    saveBtn.addEventListener('click', function () { save(saveBtn); });
+  }
+
+  // Klick under redigering: stoppa länkar, byt bild
   document.addEventListener('click', function (e) {
-    if (e.target.closest('#wws-bar')) return;
+    if (!on || e.target.closest('#wws-bar,#wws-login')) return;
     if (e.target.closest('a,summary')) e.preventDefault();
     var ph = e.target.closest('.photo');
     if (ph) {
-      var url = prompt('Länk till bilden (t.ex. bild.jpg om du laddat upp den i repot). Lämna tomt för att ta bort:', ph.dataset.src || '');
+      var url = window.prompt('Länk till bilden (t.ex. match.jpg om den ligger i repot). Lämna tomt för att ta bort:', ph.dataset.src || '');
       if (url === null) return;
       if (url.trim()) { ph.dataset.src = url.trim(); ph.style.backgroundImage = 'url("' + url.trim() + '")'; ph.textContent = ''; }
       else { delete ph.dataset.src; ph.style.backgroundImage = ''; ph.textContent = 'Bild från match / publik'; }
     }
   }, true);
-
-  var bar = document.createElement('div');
-  bar.id = 'wws-bar';
-  bar.innerHTML = '<span>Redigeringsläge</span><button class="save" type="button">Spara</button>' +
-    '<button class="ghost" type="button" data-a="out">Logga ut</button><button class="ghost" type="button" data-a="close">Stäng</button>';
-  document.body.appendChild(bar);
-  var saveBtn = bar.querySelector('.save');
-
-  bar.addEventListener('click', function (e) {
-    var a = e.target.dataset.a;
-    if (a === 'out') { localStorage.removeItem(LS); location.href = location.pathname; }
-    if (a === 'close') { location.href = location.pathname; }
-  });
 
   function toBase64(str) {
     var bytes = new TextEncoder().encode(str), bin = '';
@@ -300,36 +333,45 @@ document.getElementById('kontaktform').addEventListener('submit', function (e) {
   }
   function cleanHtml() {
     var root = document.documentElement.cloneNode(true);
-    var b = root.querySelector('#wws-bar'); if (b) b.remove();
-    root.querySelector('body').classList.remove('editing');
-    if (!root.querySelector('body').className) root.querySelector('body').removeAttribute('class');
-    root.querySelectorAll('[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); });
+    ['#wws-bar', '#wws-login'].forEach(function (s) { var x = root.querySelector(s); if (x) x.remove(); });
+    var b = root.querySelector('body');
+    b.classList.remove('editing');
+    if (!b.className) b.removeAttribute('class');
+    root.querySelectorAll('[contenteditable]').forEach(function (x) { x.removeAttribute('contenteditable'); });
     root.querySelectorAll('details[open]').forEach(function (d) { d.removeAttribute('open'); });
     return '<!doctype html>\n' + root.outerHTML + '\n';
   }
 
-  saveBtn.addEventListener('click', async function () {
-    saveBtn.disabled = true; saveBtn.textContent = 'Sparar…';
-    var api = 'https://api.github.com/repos/' + cfg.repo + '/contents/' + cfg.path;
+  async function save(btn) {
+    btn.disabled = true; btn.textContent = 'Sparar…';
+    var api = 'https://api.github.com/repos/' + cfg.repo + '/contents/' + (cfg.path || 'index.html');
     var headers = { 'Authorization': 'Bearer ' + cfg.token, 'Accept': 'application/vnd.github+json' };
     try {
       var cur = await fetch(api + '?ref=' + encodeURIComponent(cfg.branch) + '&t=' + Date.now(), { headers: headers, cache: 'no-store' });
-      if (cur.status === 401) throw new Error('Nyckeln godtogs inte. Logga ut och ange en ny.');
-      if (!cur.ok) throw new Error('Kunde inte läsa filen (' + cur.status + '). Kontrollera repo-namnet.');
+      if (cur.status === 401) throw new Error('Nyckeln godtogs inte. Tryck Logga ut och ange en ny.');
+      if (cur.status === 404) throw new Error('Hittade inte index.html i ' + cfg.repo + ' (gren ' + cfg.branch + '). Kontrollera repo och gren – eller att nyckeln har tillgång till repot.');
+      if (!cur.ok) throw new Error('Kunde inte läsa filen (' + cur.status + ').');
       var sha = (await cur.json()).sha;
-      var res = await fetch(api, {
-        method: 'PUT', headers: headers,
-        body: JSON.stringify({ message: 'Uppdaterat via redigeringsläget', content: toBase64(cleanHtml()), sha: sha, branch: cfg.branch })
-      });
-      if (!res.ok) throw new Error('Kunde inte spara (' + res.status + '). Har nyckeln skrivrätt till Contents?');
-      saveBtn.textContent = 'Sparat ✓';
-      setTimeout(function () { saveBtn.textContent = 'Spara'; saveBtn.disabled = false; }, 2500);
-      alert('Sparat! Den publika sidan uppdateras inom någon minut.');
+      var res = await fetch(api, { method: 'PUT', headers: headers,
+        body: JSON.stringify({ message: 'Uppdaterat via redigeringsläget', content: toBase64(cleanHtml()), sha: sha, branch: cfg.branch }) });
+      if (!res.ok) throw new Error('Kunde inte spara (' + res.status + '). Har nyckeln "Contents: Read and write"?');
+      btn.textContent = 'Sparat ✓';
+      setTimeout(function () { btn.textContent = 'Spara'; btn.disabled = false; }, 2500);
     } catch (err) {
       alert(err.message);
-      saveBtn.textContent = 'Spara'; saveBtn.disabled = false;
+      btn.textContent = 'Spara'; btn.disabled = false;
     }
+  }
+
+  // Sätt att öppna redigeringen
+  var lock = document.getElementById('wws-lock');
+  if (lock) lock.addEventListener('click', function (e) { e.preventDefault(); open(); });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'E' || e.key === 'e')) { e.preventDefault(); open(); }
   });
+  function checkUrl() { if (/[?&]edit\b/.test(location.search) || /^#edit\b/.test(location.hash)) open(); }
+  window.addEventListener('hashchange', checkUrl);
+  checkUrl();
 })();
 </script>
 </body>
