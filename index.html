@@ -1,12 +1,11 @@
 <!doctype html>
-<html lang="sv" style="--accent: #C8F25A; --dark: #0E1726; --bg: #F5F3EE;">
-<head>
+<html lang="sv" style="--accent: #C8F25A; --dark: #0E1726; --bg: #F5F3EE;"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Winwinsponsring – sponsorförsäljning för idrotten</title>
 <meta name="description" content="Winwinsponsring säljer sponsorplatser åt ligor och föreningar – från koncept och paketering till försäljning och påskrivet avtal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -85,7 +84,7 @@ nav a{text-decoration:none}
 </section>
 
 <div class="wrap" style="margin-top: -56px">
-<div class="picture" data-picture-slot>Bild från match / publik</div>
+<div class="picture" data-picture-slot="">Bild från match / publik</div>
 </div>
 
 <section id="erbjudande" class="wrap" style="padding-top: 96px; padding-bottom: 40px">
@@ -175,14 +174,14 @@ nav a{text-decoration:none}
 <div style="flex: 1 1 340px">
 <h2 class="disp h2">Låt oss prata</h2>
 <p class="lead">Oavsett om du representerar en förening eller ett företag – skicka ett meddelande så hör vi av oss.</p>
-<p style="margin: 32px 0 0; font-size: 17px; line-height: 1.8">[E-POST]<br>[TELEFON]</p>
+<p style="margin: 32px 0 0; font-size: 17px; line-height: 1.8">Staffan@winwinsponsring.se<br>[TELEFON]</p>
 </div>
 <form id="kontaktform" method="POST" action="" style="flex: 1 1 440px; background: #fff; border-radius: 24px; padding: clamp(24px, 4vw, 36px); display: flex; flex-direction: column; gap: 18px">
 <input type="hidden" name="_subject" value="Ny förfrågan från winwinsponsring.se">
 <input type="hidden" name="_captcha" value="false">
-<label><span>Namn</span><input type="text" name="namn" required></label>
+<label><span>Namn</span><input type="text" name="namn" required=""></label>
 <label><span>Företag / förening</span><input type="text" name="organisation"></label>
-<label><span>E-post</span><input type="email" name="email" required></label>
+<label><span>E-post</span><input type="email" name="email" required=""></label>
 <label><span>Meddelande</span><textarea name="meddelande" rows="4"></textarea></label>
 <button type="submit" style="background: var(--dark); color: #F5F3EE; border: 0; padding: 16px; border-radius: 999px; font-size: 17px; font-weight: 600; cursor: pointer">Skicka</button>
 </form>
@@ -437,5 +436,6 @@ document.getElementById('kontaktform').addEventListener('submit', function (e) {
   check();
 })();
 </script>
-</body>
-</html>
+
+
+</body></html>
